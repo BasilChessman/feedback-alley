@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { newScreen, uid } from '../lib/defaults';
 import type { Screen } from '../types';
-import { selectBlocks, selectLayers, useEditor } from './EditorCtx';
+import { clickSelect, selectBlocks, selectLayers, useEditor } from './EditorCtx';
 import { templateDrag, TEMPLATE_MIME, useActions } from './actions';
 import { Section } from './fields';
 import { askText } from './askText';
@@ -72,11 +72,7 @@ function BlocksPanel() {
             key={b.id}
             className={sel.blocks.includes(b.id) ? 'selected' : ''}
             onClick={(e) => {
-              const multi = e.shiftKey || e.metaKey;
-              const ids = multi
-                ? sel.blocks.includes(b.id) ? sel.blocks.filter((x) => x !== b.id) : [...sel.blocks, b.id]
-                : [b.id];
-              setSel(selectBlocks(ids));
+              setSel(selectBlocks(clickSelect(blocks.map((x) => x.id), sel.blocks, b.id, e)));
             }}
             onDoubleClick={() => setSel(selectLayers(b.id, [], []))}
           >

@@ -7,7 +7,7 @@ import { ASPECT_PRESETS, newMeterLayer, RESOLUTIONS } from '../lib/defaults';
 import { POINTED, SHAPE_KINDS, shapePoints } from '../lib/shapes';
 import { containerAt, containerRect, countLayers, groupAt } from '../lib/tree';
 import { rectPx, scaleStrokes, screenPx } from '../lib/pixels';
-import { selectBlocks, selectLayers, useEditor } from './EditorCtx';
+import { clickSelect, selectBlocks, selectLayers, useEditor } from './EditorCtx';
 import { useActions, type AlignMode } from './actions';
 import { RulesEditor, type RuleProp } from './RulesEditor';
 import { RichTextField } from './RichTextField';
@@ -498,7 +498,8 @@ function AddLayerButtons({ blockId, path }: { blockId: string; path: string[] })
   );
 }
 
-// Nested layer list. Click selects (Shift/⌘ adds layers at the same level),
+// Nested layer list. Click selects, ⌘ adds a layer at the same level, Shift
+// selects the run of layers up to this one (see clickSelect),
 // double-click a group to work inside it.
 function LayerTree({ block, layers, parentPath, depth = 0 }: { block: Block; layers: Layer[]; parentPath: string[]; depth?: number }) {
   const { sel, setSel, updateLayer } = useEditor();
@@ -515,8 +516,8 @@ function LayerTree({ block, layers, parentPath, depth = 0 }: { block: Block; lay
             className={`tree-row${samePath && sel.layers.includes(l.id) ? ' selected' : ''}${isEntered(l.id) ? ' entered' : ''}`}
             style={{ paddingLeft: 6 + depth * 14 }}
             onClick={(e) => {
-              const multi = (e.shiftKey || e.metaKey) && samePath;
-              const ids = multi ? (sel.layers.includes(l.id) ? sel.layers.filter((x) => x !== l.id) : [...sel.layers, l.id]) : [l.id];
+              // Shift / ⌘ only reach layers at the same level as the ones already selected
+              const ids = clickSelect(layers.map((x) => x.id), samePath ? sel.layers : [], l.id, e);
               setSel(selectLayers(block.id, parentPath, ids));
             }}
             onDoubleClick={() => l.type === 'group' && setSel(selectLayers(block.id, [...parentPath, l.id], []))}

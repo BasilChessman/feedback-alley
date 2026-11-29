@@ -299,7 +299,8 @@
 <ul>
   <li><b>Move</b> a block by dragging it, and <b>resize</b> it with the handles. Hold <kbd>Shift</kbd> while resizing to keep its proportions.</li>
   <li>Blocks <b>snap</b> to the screen edges and center and to other blocks; blue guide lines show what it snapped to. Hold <kbd>Alt</kbd> to drag without snapping, or turn <b>Snap</b> off in the top bar.</li>
-  <li>Select several blocks with <kbd>Shift</kbd>-click or by dragging a box around them on an empty area.</li>
+  <li>Select several blocks with <kbd>Shift</kbd>-click or by dragging a box around them on an empty area. In the <b>Blocks</b>
+    list, <kbd>Shift</kbd>-click selects every block from the one you clicked last to this one, and <kbd>⌘</kbd>-click adds or removes one.</li>
 </ul>
 <figure>
   <img src="img/block-selected.png" alt="A block selected in the editor, with its settings in the inspector">
@@ -506,7 +507,7 @@
   label, a value and an indicator, so they move, resize, hide and show as one.
 </p>
 <ul>
-  <li><b>Group:</b> select several layers (<kbd>Shift</kbd>-click, or <kbd>⌘A</kbd> / <kbd>Ctrl+A</kbd> for all) and press <kbd>⌘G</kbd> / <kbd>Ctrl+G</kbd>.</li>
+  <li><b>Group:</b> select several layers (<kbd>Shift</kbd>-click a run in the Layers list, <kbd>⌘</kbd>-click to add one, or <kbd>⌘A</kbd> / <kbd>Ctrl+A</kbd> for all) and press <kbd>⌘G</kbd> / <kbd>Ctrl+G</kbd>.</li>
   <li><b>Ungroup:</b> select the group and press <kbd>⇧⌘G</kbd> / <kbd>Shift+Ctrl+G</kbd>. Everything stays where it is.</li>
   <li><b>Work inside a group:</b> double-click it, or select it and press <kbd>Enter</kbd>. <kbd>Esc</kbd> steps back out.</li>
   <li>Groups have their own background, border, corners, clipping and feedback rules, and can contain other groups.</li>
@@ -601,12 +602,15 @@
   <b>Layers</b>. It lists every variable the block uses and every piece of text in it (the block name, text layers, headers
   and text set by feedback rules), each in a box you can edit. The originals are shown above each box.
 </p>
-<p>There are three ways to make changes, and you can mix them:</p>
+<p>There are a few ways to make changes, and you can mix them:</p>
 <ul>
   <li><b>Connection</b>: change <code>device1</code> to <code>device2</code> once and every variable from that connection follows.</li>
   <li><b>Find → Replace</b> (top row): replaces text in every variable name and every piece of text at once. For example,
     <code>1</code> → <code>2</code> turns “Camera 1” into “Camera 2” and <code>$(atem:aux1)</code> into <code>$(atem:aux2)</code>.
     Press <b>Replace</b> or Enter. Variables inside text are left to the Variables list, so the two always match.</li>
+  <li><b>Colors</b>: find a color such as <code>#00bf00</code> and replace it with <code>#ff4d4d</code>, and every fill, border,
+    text color, background, bar threshold, feedback rule and colored text that uses it changes. Upper or lower case and
+    shorthand (<code>#0b0</code>) all match. The <b>Colors</b> list shows every color in the block; pick a new one for any of them there too.</li>
   <li><b>By hand</b>: edit any single name or text.</li>
 </ul>
 <p>

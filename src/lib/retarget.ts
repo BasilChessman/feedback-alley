@@ -50,10 +50,75 @@ function setAt(obj: unknown, path: (string | number)[], value: string) {
 
 // Apply text edits (by TextSpot id) and then variable renames to one block,
 // the block at index bi of the list the spots were collected from.
-export function retargetBlock(b: Block, bi: number, texts: Record<string, string>, renames: Record<string, string>) {
+export function retargetBlock(b: Block, bi: number, texts: Record<string, string>, renames: Record<string, string>, colors: Record<string, string> = {}) {
   for (const [id, text] of Object.entries(texts)) {
     const [i, path] = [Number(id.slice(0, id.indexOf(':'))), id.slice(id.indexOf(':') + 1)];
     if (i === bi) setAt(b, path.split('.').map((k) => (/^\d+$/.test(k) ? Number(k) : k)), text);
   }
   renameRefs(b, renames);
+  recolor(b, colors);
+}
+
+// ---------------------------------------------------------------------------
+// Colors: every hex color a block uses, in style fields, bar thresholds,
+// feedback rules and {color:…}/{bg:…} tags in text, so one can be swapped for
+// another everywhere at once.
+
+// "#0B0" / "#00bb00" / "#00BB00FF" -> "#00bb00"; anything that isn't a hex color -> null.
+export function normColor(s: string): string | null {
+  const m = /^\s*#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\s*$/i.exec(s);
+  if (!m) return null;
+  let h = m[1].toLowerCase();
+  if (h.length <= 4) h = [...h].map((c) => c + c).join('');
+  if (h.endsWith('ff') && h.length === 8) h = h.slice(0, 6);
+  return `#${h}`;
+}
+
+const TAG_RE = /\{(color|bg):([^{}]*)\}/g;
+// Conditions compare against Companion values; a "#00bf00" there isn't a style.
+const SKIP_KEYS = new Set(['id', 'conditions', 'src', 'bgImage', 'backgroundImage', 'value', 'duration', 'markers']);
+
+// Fields that hold words: only {color:…} tags inside them count, never the whole value.
+const WORD_KEYS = new Set(['name', 'text', 'headerText']);
+
+function walkStrings(obj: unknown, fn: (s: string, words: boolean) => string | void) {
+  const walk = (o: unknown) => {
+    if (!o || typeof o !== 'object') return;
+    const rec = o as Record<string, unknown>;
+    for (const k of Object.keys(rec)) {
+      if (SKIP_KEYS.has(k)) continue;
+      const v = rec[k];
+      if (typeof v === 'string') {
+        const out = fn(v, WORD_KEYS.has(k));
+        if (out != null && out !== v) rec[k] = out;
+      } else walk(v);
+    }
+  };
+  walk(obj);
+}
+
+// Distinct colors used in the blocks, with how many places use each.
+export function collectColors(blocks: Block[]): { color: string; count: number }[] {
+  const counts = new Map<string, number>();
+  const add = (c: string | null) => c && counts.set(c, (counts.get(c) ?? 0) + 1);
+  walkStrings(structuredClone(blocks), (s, words) => {
+    const whole = words ? null : normColor(s);
+    if (whole) add(whole);
+    else if (s.includes('{')) for (const m of s.matchAll(TAG_RE)) add(normColor(m[2]));
+  });
+  return [...counts.entries()].map(([color, count]) => ({ color, count })).sort((a, b) => a.color.localeCompare(b.color));
+}
+
+// Swap colors in place. map: normalized old color -> new color (as typed).
+export function recolor(obj: unknown, map: Record<string, string>) {
+  if (!Object.keys(map).length) return;
+  walkStrings(obj, (s, words) => {
+    const whole = words ? null : normColor(s);
+    if (whole) return map[whole];
+    if (!s.includes('{')) return;
+    return s.replace(TAG_RE, (full, tag: string, c: string) => {
+      const to = map[normColor(c) ?? ''];
+      return to ? `{${tag}:${to}}` : full;
+    });
+  });
 }

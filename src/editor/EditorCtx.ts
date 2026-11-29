@@ -11,6 +11,20 @@ export interface Selection {
 
 export const EMPTY_SELECTION: Selection = { blocks: [], focus: null, path: [], layers: [] };
 export const selectBlocks = (blocks: string[]): Selection => ({ blocks, focus: null, path: [], layers: [] });
+
+// A click in a list, as in Finder: a plain click selects one item, ⌘ adds or
+// removes one, and Shift selects every item from the anchor (the item clicked
+// last) to this one. order: the items in list order. The anchor is kept last
+// in the result, so the next Shift-click extends from the same place.
+export function clickSelect(order: string[], current: string[], id: string, e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): string[] {
+  const anchor = current[current.length - 1];
+  if (e.shiftKey && anchor != null && order.includes(anchor) && order.includes(id)) {
+    const [a, b] = [order.indexOf(anchor), order.indexOf(id)].sort((x, y) => x - y);
+    return [...order.slice(a, b + 1).filter((x) => x !== anchor), anchor];
+  }
+  if (e.shiftKey || e.metaKey || e.ctrlKey) return current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+  return [id];
+}
 export const selectLayers = (block: string, path: string[], layers: string[]): Selection => ({ blocks: [block], focus: block, path, layers });
 
 export interface EditorCtxValue {
