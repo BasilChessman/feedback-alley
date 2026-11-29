@@ -139,7 +139,7 @@ export function VariablesPanel({ blocks, remember }: { blocks: Block[]; remember
     <Section title="Find & Replace" defaultOpen={false} remember={remember}>
       <p className="muted small">
         Edit the copies below, then apply them here or make a duplicate with the changes. Variables are renamed everywhere
-        they’re used, including images, bars and feedback rules. Find a color (e.g. #00bf00) to replace it everywhere.
+        they’re used, including images, bars and feedback rules. Rule values (the 3 in “= 3”) are listed with the text. Find a color (e.g. #00bf00) to replace it everywhere.
       </p>
       <div className="vars-find">
         <input type="text" value={find} placeholder="Find" onChange={(e) => setFind(e.target.value)} />

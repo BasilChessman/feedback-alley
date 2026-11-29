@@ -1,8 +1,9 @@
 import type { Block, FeedbackRule, Layer } from '../types';
 import { renameRefs } from './variables';
+import { OPERATORS } from './rules';
 
-// The editable text in a block: its name, text layers, headers and text set by
-// feedback rules. Paths are relative to the block, so they also find the same
+// The editable text in a block: its name, text layers, headers, text set by
+// feedback rules and the values rules compare against (the 3 in "= 3"). Paths are relative to the block, so they also find the same
 // spot in a copy of it.
 export interface TextSpot {
   id: string; // "<block index>:<path>"
@@ -23,6 +24,11 @@ export function collectTexts(blocks: Block[]): TextSpot[] {
     add(['name'], 'Block name', b.name);
     const rules = (rs: FeedbackRule[], base: (string | number)[], owner: string) =>
       rs.forEach((r, i) => {
+        r.conditions.forEach((c, ci) => {
+          const op = OPERATORS.find((o) => o.op === c.op);
+          if (op && !op.unary && c.left.trim())
+            add([...base, 'rules', i, 'conditions', ci, 'right'], `${owner} · rule ${i + 1} when ${c.left} ${op.label}`, c.right);
+        });
         add([...base, 'rules', i, 'set', 'text'], `${owner} · rule ${i + 1}`, r.set.text);
         add([...base, 'rules', i, 'set', 'headerText'], `${owner} · rule ${i + 1} header`, r.set.headerText);
       });
@@ -34,6 +40,7 @@ export function collectTexts(blocks: Block[]): TextSpot[] {
         rules(l.rules, at, l.name);
         if (l.type === 'group') walk(l.layers, at);
       });
+    rules(b.rules, [], 'Block');
     walk(b.layers, []);
   });
   return out;

@@ -78,6 +78,10 @@ interface LayerBase extends Rect {
   bgImage: string; // '' = none; url, /uploads/..., may contain variables
   bgFit: 'contain' | 'cover' | 'fill';
   radius: number; // reference px
+  // Border around the layer, drawn inside its edge. Shapes and groups always
+  // have these; other layers may not (older projects) and then have none.
+  borderWidth?: number; // reference px
+  borderColor?: string;
   // 'relative' (default): resizes with its block or group. 'fixed': keeps its
   // size when the parent is resized, held in place by its anchor.
   sizing?: 'relative' | 'fixed';

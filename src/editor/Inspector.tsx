@@ -637,17 +637,17 @@ function LayerInspector({ block, path, layer, inside = false }: { block: Block; 
   const actions = useActions();
   const set = <L extends Layer>(fn: (l: L) => void) => updateLayer(block.id, layer.id, (l) => fn(l as L));
   const ruleProps: Record<Layer['type'], RuleProp[]> = {
-    text: ['textColor', 'background', 'text', 'opacity', 'visible', 'flash'],
+    text: ['textColor', 'background', 'borderColor', 'text', 'opacity', 'visible', 'flash'],
     shape: ['fill', 'borderColor', 'background', 'opacity', 'visible', 'flash'],
-    image: ['background', 'opacity', 'visible', 'flash'],
-    bar: ['fill', 'background', 'opacity', 'visible', 'flash'],
+    image: ['background', 'borderColor', 'opacity', 'visible', 'flash'],
+    bar: ['fill', 'background', 'borderColor', 'opacity', 'visible', 'flash'],
     group: ['background', 'borderColor', 'opacity', 'visible', 'flash'],
   };
   const flashParts: Record<Layer['type'], FlashPart[]> = {
-    text: ['all', 'text', 'background'],
+    text: ['all', 'text', 'background', 'border'],
     shape: ['all', 'fill', 'border', 'background'],
-    image: ['all', 'background'],
-    bar: ['all', 'fill', 'background'],
+    image: ['all', 'background', 'border'],
+    bar: ['all', 'fill', 'background', 'border'],
     group: ['all', 'background', 'border', 'text'],
   };
   const hasHeader = supportsHeader(layer) && !!layer.header;
@@ -655,6 +655,8 @@ function LayerInspector({ block, path, layer, inside = false }: { block: Block; 
   const parentName = parentGroup?.name ?? block.name;
   const parentKind = parentGroup ? 'group' : 'block';
   const isGroup = layer.type === 'group';
+  // shapes and groups set their border with their own style
+  const ownBorder = layer.type === 'shape' || isGroup;
 
   // each layer's sections start collapsed, then stay as you leave them
   return (
@@ -696,13 +698,21 @@ function LayerInspector({ block, path, layer, inside = false }: { block: Block; 
       {layer.type === 'image' && <ImageProps layer={layer} set={set} />}
       {layer.type === 'bar' && <BarProps layer={layer} set={(fn) => set<BarLayer>(fn)} />}
 
-      <Section title="Background & corners" defaultOpen={!!(layer.bgColor || layer.bgImage || layer.radius)}>
+      <Section title={ownBorder ? 'Background & corners' : 'Background, border & corners'} defaultOpen={!!(layer.bgColor || layer.bgImage || layer.radius || (!ownBorder && layer.borderWidth))}>
         <Row label="Color" hint="Leave empty for none">
           <ColorField value={layer.bgColor} allowNone onChange={(v) => set((l) => (l.bgColor = v))} />
         </Row>
         <Row label="Image"><ImageField value={layer.bgImage} onChange={(v) => set((l) => (l.bgImage = v))} /></Row>
         {layer.bgImage && (
           <Row label="Fit"><Segmented value={layer.bgFit} onChange={(v) => set((l) => (l.bgFit = v))} options={FIT_OPTIONS} /></Row>
+        )}
+        {!ownBorder && (
+          <>
+            <Row label="Border"><NumberField value={layer.borderWidth ?? 0} min={0} step={0.5} suffix="px" onChange={(v) => set((l) => (l.borderWidth = v))} /></Row>
+            {(layer.borderWidth ?? 0) > 0 && (
+              <Row label="Border color"><ColorField value={layer.borderColor ?? '#ffffff'} onChange={(v) => set((l) => (l.borderColor = v))} /></Row>
+            )}
+          </>
         )}
         <Row label="Corner radius" hint="Rounds the background and clips the content">
           <NumberField value={layer.radius} min={0} suffix="px" onChange={(v) => set((l) => (l.radius = v))} />

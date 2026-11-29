@@ -136,6 +136,19 @@ export function LayerView({ layer }: { layer: Layer }) {
     ...flashAnim(f, ['all', 'background']),
   };
   const props = { o, f, style: {}, cls: 'layer-content' };
+  // shapes and groups draw their own border; every other layer gets one over its edge
+  const bw = layer.type === 'shape' || layer.type === 'group' ? 0 : layer.borderWidth ?? 0;
+  const border = bw > 0 && (
+    <div
+      className="layer-content layer-border"
+      style={{
+        border: `${bw * scale}px solid ${color(o.borderColor ?? layer.borderColor ?? '#ffffff', values)}`,
+        borderRadius: layer.radius * scale,
+        transition: t ? `border-color ${t}ms` : undefined,
+        ...flashAnim(f, ['border']),
+      }}
+    />
+  );
   const content = (
     <>
       {layer.type === 'text' && <TextLayerView layer={layer} {...props} />}
@@ -148,7 +161,7 @@ export function LayerView({ layer }: { layer: Layer }) {
   // a rule can show a header that's switched off, or hide one that's on
   const header = supportsHeader(layer) && layer.header && (o.headerVisible ?? layer.header.enabled) ? layer.header : null;
   if (!header) {
-    return <div className="layer" style={wrapper}>{content}</div>;
+    return <div className="layer" style={wrapper}>{content}{border}</div>;
   }
   // header strip on one side; the layer's own content fills the rest
   const r = headerRects(header);
@@ -161,6 +174,7 @@ export function LayerView({ layer }: { layer: Layer }) {
       >
         <TextView t={header} text={o.headerText} textColor={o.headerTextColor} cls="layer-content" />
       </div>
+      {border}
     </div>
   );
 }

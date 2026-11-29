@@ -31,7 +31,7 @@ export function scaleStrokes(blocks: Block[], k: number) {
   const layers = (ls: Layer[]) => {
     for (const l of ls) {
       l.radius = r2(l.radius);
-      if (l.type === 'shape' || l.type === 'group') l.borderWidth = r2(l.borderWidth);
+      if (l.borderWidth) l.borderWidth = r2(l.borderWidth);
       if (l.type === 'group') layers(l.layers);
     }
   };

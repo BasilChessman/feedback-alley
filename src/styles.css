@@ -408,7 +408,7 @@ select.fmt-size:hover { border-color: var(--line); }
 .block.pressed { filter: brightness(1.35); }
 .layer { position: absolute; box-sizing: border-box; }
 .layer-content { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; }
-.group-border { pointer-events: none; }
+.group-border, .layer-border { pointer-events: none; }
 .text-layer { display: flex; flex-direction: column; justify-content: center; }
 .text-layer.valign-top { justify-content: flex-start; }
 .text-layer.valign-bottom { justify-content: flex-end; }

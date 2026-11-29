@@ -348,7 +348,7 @@
 <p>Every layer also has:</p>
 <ul>
   <li><b>Position &amp; size</b>: position and size within the block, sizing (below), alignment, opacity and Hidden. <b>Fill block</b> makes the layer cover the whole block.</li>
-  <li><b>Background &amp; corners</b>: a background color and/or image for just this layer, and rounded corners.</li>
+  <li><b>Background, border &amp; corners</b>: a background color and/or image for just this layer, a border, and rounded corners. (Shapes and groups set their border under <b>Shape</b> and <b>Group style</b>.)</li>
   <li><b>Feedback rules</b>: change this layer when Companion values change.</li>
 </ul>
 <h3 id="live-picture">Show a live picture, like the VizionCUE countdown</h3>
@@ -559,7 +559,7 @@
 <p>
   Rules can change the fill color, text color, border color, background color, opacity, visibility, make the item flash, or replace
   its text (with formatting). Layers with a header can also change the header’s fill, text color, text and visibility. What’s available
-  depends on the item.
+  depends on the item. Every layer can change its border color and flash its border.
 </p>
 <h3 id="flash">Flash</h3>
 <div class="beside">
@@ -599,8 +599,8 @@
 <p>
   Often you need the same block several times, once for <code>device1</code>, once for <code>device2</code> and so on.
   Instead of retyping every variable, select the block and open <b>Find &amp; Replace</b> in the right pane, just above
-  <b>Layers</b>. It lists every variable the block uses and every piece of text in it (the block name, text layers, headers
-  and text set by feedback rules), each in a box you can edit. The originals are shown above each box.
+  <b>Layers</b>. It lists every variable the block uses and every piece of text in it (the block name, text layers, headers,
+  text set by feedback rules, and the values feedback rules compare against), each in a box you can edit. The originals are shown above each box.
 </p>
 <p>There are a few ways to make changes, and you can mix them:</p>
 <ul>
@@ -608,6 +608,8 @@
   <li><b>Find → Replace</b> (top row): replaces text in every variable name and every piece of text at once. For example,
     <code>1</code> → <code>2</code> turns “Camera 1” into “Camera 2” and <code>$(atem:aux1)</code> into <code>$(atem:aux2)</code>.
     Press <b>Replace</b> or Enter. Variables inside text are left to the Variables list, so the two always match.</li>
+  <li><b>Rule values</b>: in a rule like <i>when <code>$(atem:pgm)</code> = 3</i>, the <code>3</code> is listed with the text
+    (labeled with the layer, the rule and what it compares), so you can change it by hand or with Find → Replace.</li>
   <li><b>Colors</b>: find a color such as <code>#00bf00</code> and replace it with <code>#ff4d4d</code>, and every fill, border,
     text color, background, bar threshold, feedback rule and colored text that uses it changes. Upper or lower case and
     shorthand (<code>#0b0</code>) all match. The <b>Colors</b> list shows every color in the block; pick a new one for any of them there too.</li>
