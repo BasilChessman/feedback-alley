@@ -2,7 +2,7 @@ import type { Block, FeedbackRule, Layer } from '../types';
 import { renameRefs } from './variables';
 import { OPERATORS } from './rules';
 
-// The editable text in a block: its name, text layers, headers, text set by
+// The editable text in a block: its name, layer names, text layers, headers, text set by
 // feedback rules and the values rules compare against (the 3 in "= 3"). Paths are relative to the block, so they also find the same
 // spot in a copy of it.
 export interface TextSpot {
@@ -35,6 +35,7 @@ export function collectTexts(blocks: Block[]): TextSpot[] {
     const walk = (layers: Layer[], base: (string | number)[]) =>
       layers.forEach((l, i) => {
         const at = [...base, 'layers', i];
+        add([...at, 'name'], `${l.name} · layer name`, l.name);
         if (l.type === 'text') add([...at, 'text'], l.name, l.text);
         if (l.header) add([...at, 'header', 'text'], `${l.name} · header`, l.header.text);
         rules(l.rules, at, l.name);
