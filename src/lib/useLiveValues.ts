@@ -29,6 +29,10 @@ export function useLiveValues(refs: string[], refreshMs: number) {
         } catch {
           if (!stopped) setServerDown(true);
         }
+      } else {
+        // nothing to ask for: don't keep showing the last connection state
+        setStatus((prev) => (Object.keys(prev).length ? {} : prev));
+        setServerDown(false);
       }
       if (!stopped) timer = setTimeout(tick, Math.max(50, refreshMs));
     };

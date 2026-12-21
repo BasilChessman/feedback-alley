@@ -94,6 +94,8 @@ function TopBar({ serverDown, onSettings }: { serverDown: boolean; onSettings: (
       ? { cls: 'error', text: 'Companion unreachable' }
       : Object.values(status).includes('ok')
         ? { cls: 'ok', text: 'Companion connected' }
+        : Object.values(status).includes('unconfigured')
+        ? { cls: 'error', text: 'No Companion address set' }
         : { cls: 'idle', text: 'No variables in use' };
   return (
     <header className="topbar">
@@ -167,10 +169,12 @@ function ZoomControl() {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(false);
   const justFocused = useRef(false);
+  const cancelled = useRef(false);
   const pctText = String(Math.round(zoom * 100));
   const commit = () => {
     const n = parseFloat(text);
-    if (!isNaN(n)) setZoom(clampZoom(n / 100));
+    if (!cancelled.current && text !== pctText && !isNaN(n)) setZoom(clampZoom(n / 100));
+    cancelled.current = false;
     setEditing(false);
   };
   return (
@@ -206,7 +210,7 @@ function ZoomControl() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             if (e.key === 'Escape') {
-              setEditing(false);
+              cancelled.current = true;
               (e.target as HTMLInputElement).blur();
             }
           }}
@@ -220,7 +224,7 @@ function ZoomControl() {
 
 function Shortcuts() {
   const { undo, redo } = useStore();
-  const { project, sel, setSel, zoom, setZoom } = useEditor();
+  const { project, screen, sel, setSel, zoom, setZoom } = useEditor();
   const actions = useActions();
 
   useEffect(() => {
@@ -231,8 +235,13 @@ function Shortcuts() {
       if (mod && (key === '=' || key === '+')) { e.preventDefault(); setZoom(zoomStep(zoom, 1)); return; }
       if (mod && (key === '-' || key === '_')) { e.preventDefault(); setZoom(zoomStep(zoom, -1)); return; }
       if (mod && key === '0') { e.preventDefault(); setZoom(1); return; }
+      if (document.querySelector('.modal-backdrop')) return; // a dialog is open over the canvas
       const t = e.target as HTMLElement;
-      if (t.closest('input, textarea, select, [contenteditable]')) return;
+      // Checkboxes, sliders and menus keep focus after a click. They need plain
+      // keys (arrows, Space, Enter), but ⌘ shortcuts and Esc still go to the canvas.
+      const plain = t.closest('input[type=checkbox], input[type=range], select');
+      if (plain ? !mod && key !== 'escape' : t.closest('input, textarea, [contenteditable]')) return;
+      if (key === 'enter' && t.closest('button, a')) return; // presses the button
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && key === 'y') { e.preventDefault(); redo(); return; }
       if (mod && key === 'd') { e.preventDefault(); actions.duplicateSelection(); return; }
@@ -242,7 +251,8 @@ function Shortcuts() {
       if (mod && key === 'g') { e.preventDefault(); e.shiftKey ? actions.ungroup() : actions.group(); return; }
       if (mod && key === 'a' && sel.focus) {
         e.preventDefault();
-        const c = containerAt(project.screens.find((s) => s.blocks.some((b) => b.id === sel.focus))!.blocks.find((b) => b.id === sel.focus)!, sel.path);
+        const b = screen.blocks.find((b) => b.id === sel.focus);
+        const c = b && containerAt(b, sel.path);
         if (c) setSel({ ...sel, layers: c.layers.map((l) => l.id) });
         return;
       }
@@ -251,7 +261,7 @@ function Shortcuts() {
         // Enter steps in: block -> its layers, group -> its children
         if (!sel.focus && sel.blocks.length === 1) setSel(selectLayers(sel.blocks[0], [], []));
         else if (sel.focus && sel.layers.length === 1) {
-          const b = project.screens.flatMap((s) => s.blocks).find((b) => b.id === sel.focus);
+          const b = screen.blocks.find((b) => b.id === sel.focus);
           const l = b && containerAt(b, sel.path)?.layers.find((l) => l.id === sel.layers[0]);
           if (l?.type === 'group') actions.enterGroup(l.id);
         }
@@ -264,7 +274,7 @@ function Shortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [project, sel, setSel, undo, redo, actions, zoom, setZoom]);
+  }, [project, screen, sel, setSel, undo, redo, actions, zoom, setZoom]);
 
   return null;
 }

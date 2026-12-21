@@ -134,9 +134,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     const wanted = Number(process.env.PORT || readPrefs().port || DEFAULT_PORT);
+    let damagedFile = '';
     try {
       fs.mkdirSync(dataDir(), { recursive: true });
-      ({ port } = await startServer({
+      ({ port, damagedFile } = await startServer({
         port: wanted,
         dataDir: dataDir(),
         distDir: path.join(rootDir, 'dist'),
@@ -153,6 +154,13 @@ if (!app.requestSingleInstanceLock()) {
         type: 'warning',
         message: `Port ${wanted} is in use`,
         detail: `Feedback Alley is running on port ${port} instead. Displays that use http://…:${wanted}/ need the new address.`,
+      });
+    }
+    if (damagedFile) {
+      dialog.showMessageBox({
+        type: 'warning',
+        message: 'Your project file could not be read',
+        detail: `Feedback Alley is starting with a new project. The damaged file was kept as ${damagedFile}.`,
       });
     }
     buildMenu();

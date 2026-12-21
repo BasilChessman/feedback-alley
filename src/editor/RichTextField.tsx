@@ -35,6 +35,12 @@ export function RichTextField({ value, onChange, placeholder }: { value: string;
   }, [value]);
 
   const commit = (next: string, sel: [number, number]) => {
+    if (next === value) {
+      // nothing to re-render: select now, or the next key typed would be selected instead
+      ta.current?.focus();
+      ta.current?.setSelectionRange(...sel);
+      return;
+    }
     pendingSel.current = sel;
     onChange(next);
   };
@@ -59,6 +65,25 @@ export function RichTextField({ value, onChange, placeholder }: { value: string;
       return commit(v.slice(0, a) + stripped + v.slice(b), [a, a + stripped.length]);
     }
     commit(v.slice(0, a) + open + inner + close + v.slice(b), [a + open.length, b + open.length]);
+  };
+
+  // _italic_ only works around whole words, so part of a word gets *…* instead.
+  // Spaces at the ends of the selection stay outside the markers.
+  const toggleItalic = () => {
+    const el = ta.current!;
+    const s = selection();
+    const picked = s.v.slice(s.a, s.b);
+    if (picked.trim()) {
+      s.a += picked.length - picked.trimStart().length;
+      s.b -= picked.length - picked.trimEnd().length;
+      el.setSelectionRange(s.a, s.b);
+    }
+    const { a, b, v } = s;
+    // an odd run of stars around the selection includes an italic one (** is bold)
+    const stars = (x: RegExpMatchArray | null) => (x ? x[0].length % 2 === 1 : false);
+    const starred = stars(v.slice(0, a).match(/\*+$/)) && stars(v.slice(b).match(/^\*+/));
+    const insideWord = a < b && (/\w$/.test(v.slice(0, a)) || /^\w/.test(v.slice(b)));
+    toggle(starred || insideWord ? { open: '*', close: '*' } : ITALIC);
   };
 
   // {tag:value}…{/tag}: re-applying with a new value replaces it; the same value removes it.
@@ -92,7 +117,7 @@ export function RichTextField({ value, onChange, placeholder }: { value: string;
     <div className="rich-text">
       <div className="format-bar" onMouseDown={(e) => e.target instanceof HTMLButtonElement && e.preventDefault()}>
         <button className="fmt" title="Bold (⌘B)" onClick={() => toggle(BOLD)}><b>B</b></button>
-        <button className="fmt" title="Italic (⌘I)" onClick={() => toggle(ITALIC)}><i>I</i></button>
+        <button className="fmt" title="Italic (⌘I)" onClick={toggleItalic}><i>I</i></button>
         <button className="fmt" title="Underline (⌘U)" onClick={() => toggle(UNDERLINE)}><u>U</u></button>
         <button className="fmt" title="Strikethrough" onClick={() => toggle(STRIKE)}><s>S</s></button>
         <span className="fmt-sep" />
@@ -134,7 +159,7 @@ export function RichTextField({ value, onChange, placeholder }: { value: string;
           if (!(e.metaKey || e.ctrlKey)) return;
           const k = e.key.toLowerCase();
           if (k === 'b') { e.preventDefault(); toggle(BOLD); }
-          if (k === 'i') { e.preventDefault(); toggle(ITALIC); }
+          if (k === 'i') { e.preventDefault(); toggleItalic(); }
           if (k === 'u') { e.preventDefault(); toggle(UNDERLINE); }
         }}
       />

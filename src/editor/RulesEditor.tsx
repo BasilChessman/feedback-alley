@@ -165,7 +165,8 @@ function PropEditor({ prop, value, onChange }: { prop: RuleProp; value: unknown;
 // What flashes (one or more parts, or the whole item), blink or alternate
 // with a color, and how fast.
 function FlashEditor({ value, parts, onChange }: { value: StyleOverride['flash']; parts: FlashPart[]; onChange: (v: StyleOverride['flash']) => void }) {
-  const f = flashSpec(value) ?? { ...newFlash(), parts: [] };
+  // with nothing picked it doesn't flash, but keeps its color and speed
+  const f = flashSpec(value) ?? (typeof value === 'object' ? value : { ...newFlash(), parts: [] });
   const toggle = (p: FlashPart) => {
     const has = f.parts.includes(p);
     // the whole item and its parts don't mix

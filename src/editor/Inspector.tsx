@@ -7,13 +7,14 @@ import { ASPECT_PRESETS, newMeterLayer, RESOLUTIONS } from '../lib/defaults';
 import { POINTED, SHAPE_KINDS, shapePoints } from '../lib/shapes';
 import { containerAt, containerRect, countLayers, groupAt } from '../lib/tree';
 import { rectPx, scaleStrokes, screenPx } from '../lib/pixels';
-import { clickSelect, selectBlocks, selectLayers, useEditor } from './EditorCtx';
+import { clickSelect, selectBlocks, selectLayers, useEditor, type Selection } from './EditorCtx';
 import { useActions, type AlignMode } from './actions';
 import { RulesEditor, type RuleProp } from './RulesEditor';
 import { RichTextField } from './RichTextField';
 import { BarProps } from './BarProps';
 import { VariablesPanel } from './VariablesPanel';
 import { askText } from './askText';
+import { copyText } from '../lib/clipboard';
 import { nearestAnchor } from '../lib/fixed';
 import { HEADER_MAX, HEADER_MIN, newHeader, supportsHeader } from '../lib/header';
 import { ColorField, ImageField, SectionScope, NumberField, Row, Section, Segmented, Select, Slider, TextField, Toggle } from './fields';
@@ -98,8 +99,8 @@ function ContextBar({ kind, chip, title, hint, actions, block, path = [], layer 
   );
 }
 
-function ItemActions({ what }: { what: string }) {
-  const actions = useActions();
+function ItemActions({ what, target }: { what: string; target?: Selection }) {
+  const actions = useActions(target);
   return (
     <>
       <button className="icon" title={`Duplicate ${what} (⌘D)`} onClick={actions.duplicateSelection}>⧉</button>
@@ -136,21 +137,21 @@ function ScreenInspector() {
               const match = RESOLUTIONS[v]?.find(([rw, rh]) => Math.max(rw, rh) === Math.max(px.w, px.h));
               updateScreen((s) => { s.aspectW = w; s.aspectH = h; if (match) setPxWidth(s, match[0]); });
             }}
-            options={[...ASPECT_PRESETS.map((p) => ({ value: `${p.w}:${p.h}`, label: p.label })), { value: 'custom', label: 'Custom…' }]}
+            options={[...ASPECT_PRESETS.map((p) => ({ value: `${p.w}:${p.h}`, label: p.label })), ...(preset ? [] : [{ value: 'custom', label: 'Custom (below)' }])]}
           />
         </Row>
         <Row label="Custom">
           <span className="pair">
-            <NumberField value={screen.aspectW} min={0.1} step={0.1} onChange={(v) => updateScreen((s) => (s.aspectW = v))} />
+            <NumberField value={screen.aspectW} min={0.1} step={0.1} whenDone onChange={(v) => updateScreen((s) => (s.aspectW = v))} />
             <span>:</span>
-            <NumberField value={screen.aspectH} min={0.1} step={0.1} onChange={(v) => updateScreen((s) => (s.aspectH = v))} />
+            <NumberField value={screen.aspectH} min={0.1} step={0.1} whenDone onChange={(v) => updateScreen((s) => (s.aspectH = v))} />
           </span>
         </Row>
         <Row label="Pixel size" hint="Used when working in px, and for border widths and corners">
           <span className="pair">
-            <NumberField value={px.w} min={16} step={1} onChange={(v) => updateScreen((s) => setPxWidth(s, Math.round(v)))} />
+            <NumberField value={px.w} min={16} step={1} whenDone onChange={(v) => updateScreen((s) => setPxWidth(s, Math.round(v)))} />
             <span>×</span>
-            <NumberField value={px.h} min={16} step={1} onChange={(v) => updateScreen((s) => setPxWidth(s, Math.round((v * s.aspectW) / s.aspectH)))} />
+            <NumberField value={px.h} min={16} step={1} whenDone onChange={(v) => updateScreen((s) => setPxWidth(s, Math.round((v * s.aspectW) / s.aspectH)))} />
           </span>
         </Row>
         {RESOLUTIONS[ratio] && (
@@ -182,7 +183,7 @@ function ScreenInspector() {
         <p className="muted small">This screen is also always available at:</p>
         <code className="url">{displayUrl}</code>
         <span className="btn-row">
-          <button onClick={() => navigator.clipboard?.writeText(displayUrl)}>Copy URL</button>
+          <button onClick={() => copyText(displayUrl)}>Copy URL</button>
           <a className="button" href={`#/display/${screen.id}`} target="_blank" rel="noreferrer">Open display ↗</a>
         </span>
       </Section>
@@ -227,7 +228,7 @@ function OutputPortField() {
       {enabled && (
         <>
           <Row label="Port">
-            <NumberField value={port} min={1} max={65535} onChange={(v) => updateScreen((s) => (s.outputPort = Math.round(v)))} />
+            <NumberField value={port} min={1} max={65535} whenDone onChange={(v) => updateScreen((s) => (s.outputPort = Math.round(v)))} />
           </Row>
           {port === status?.mainPort ? (
             <p className="error">That’s the editor’s own port. Pick another.</p>
@@ -349,8 +350,8 @@ function SizingFields({ layer, parentKind, set }: { layer: Layer; parentKind: st
   );
 }
 
-function AlignButtons({ title }: { title: string }) {
-  const { align, zOrder } = useActions();
+function AlignButtons({ title, target }: { title: string; target?: Selection }) {
+  const { align, zOrder } = useActions(target);
   const modes: [AlignMode, string, string][] = [
     ['left', '⇤', 'Align left'], ['hcenter', '↔', 'Center horizontally'], ['right', '⇥', 'Align right'],
     ['top', '⤒', 'Align top'], ['vmiddle', '↕', 'Center vertically'], ['bottom', '⤓', 'Align bottom'],
@@ -376,7 +377,8 @@ function AlignButtons({ title }: { title: string }) {
 
 function BlockInspector({ block }: { block: Block }) {
   const { project, screen, sel, setSel, updateBlock } = useEditor();
-  const actions = useActions();
+  const self = selectBlocks([block.id]);
+  const actions = useActions(self);
   const set = (fn: (b: Block) => void) => updateBlock(block.id, fn);
   const editingLayers = sel.focus === block.id;
 
@@ -388,7 +390,7 @@ function BlockInspector({ block }: { block: Block }) {
         kind="block"
         title={block.name}
         block={block}
-        actions={<ItemActions what="block" />}
+        actions={<ItemActions what="block" target={self} />}
         hint={editingLayers
           ? <>Layer editing is on. Pick a layer on the canvas or in <b>Layers</b> below. Settings here still apply to the <b>whole block</b>.</>
           : <>Settings apply to the <b>whole block</b>. To change one layer, pick it under <b>Layers</b> or double-click the block.</>}
@@ -396,7 +398,7 @@ function BlockInspector({ block }: { block: Block }) {
       <Section title="Position & size">
         <Row label="Name"><TextField value={block.name} onChange={(v) => set((b) => (b.name = v))} /></Row>
         <GeometryFields rect={block} unit="screen" frame={screenPx(screen)} onChange={(r) => set((b) => Object.assign(b, r))} />
-        <AlignButtons title="screen" />
+        <AlignButtons title="screen" target={self} />
         <span className="btn-row">
           <button onClick={async () => {
             const name = await askText({ title: 'Save as template', label: 'Template name', value: block.name, okLabel: 'Save' });
@@ -452,7 +454,10 @@ function BlockInspector({ block }: { block: Block }) {
               <Select
                 value={block.press.connection}
                 onChange={(v) => set((b) => (b.press!.connection = v))}
-                options={project.connections.map((c, i) => ({ value: i, label: `[${i}] ${c.label}` }))}
+                options={[
+                  ...project.connections.map((c, i) => ({ value: i, label: `[${i}] ${c.label}` })),
+                  ...(block.press.connection < project.connections.length ? [] : [{ value: block.press.connection, label: '(removed connection)' }]),
+                ]}
               />
             </Row>
             <Row label="Location" hint="page/row/column">
@@ -669,7 +674,7 @@ function LayerInspector({ block, path, layer, inside = false }: { block: Block; 
         block={block}
         path={path}
         layer={layer}
-        actions={<ItemActions what={isGroup ? 'group' : 'layer'} />}
+        actions={<ItemActions what={isGroup ? 'group' : 'layer'} target={selectLayers(block.id, path, [layer.id])} />}
         hint={inside
           ? <>You’re working <b>inside this group</b>. Pick one of its layers on the canvas or below. Settings here apply to the whole group.</>
           : isGroup
@@ -912,12 +917,13 @@ function ImageProps({ layer, set }: { layer: ImageLayer; set: Setter }) {
         <p className="muted small">
           Adds the layer's size to the address (w and h, in pixels) and asks again whenever it changes, for live
           pictures that lay themselves out for any shape, like VizionCUE's countdown
-          (http://&lt;mac&gt;:7480/countdown.mjpg). Use Fit: Fill.
+          (http://&lt;mac&gt;:7480/countdown.mjpg). Use Fit: Stretch.
         </p>
       )}
       <p className="muted small">
         Tip: to let the block’s background show behind a VizionCUE countdown, add <code>&amp;bg=transparent</code> to
-        the end of its address. Or set a color with <code>&amp;bg=1e3a8a</code> (no #).
+        the end of its address (<code>?bg=transparent</code> if the address has no ? yet). Or set a color with
+        <code>&amp;bg=1e3a8a</code> (no #).
       </p>
     </Section>
   );

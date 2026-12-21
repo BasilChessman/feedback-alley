@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { FlashPart, FlashSpec, StyleOverride } from '../types';
+import type { FlashPart, FlashSpec, StyleOverride, Values } from '../types';
+import { resolveText, toCssColor } from './variables';
 
 export const FLASH_SPEEDS = [
   { value: 2, label: 'Slow' },
@@ -23,6 +24,12 @@ export function flashSpec(v: StyleOverride['flash']): FlashSpec | null {
   if (!v) return null;
   if (v === true) return newFlash();
   return v.parts.length ? v : null;
+}
+
+// The same, ready to draw: a color given as a variable is replaced by its value.
+export function liveFlash(v: StyleOverride['flash'], values: Values): FlashSpec | null {
+  const f = flashSpec(v);
+  return f?.color ? { ...f, color: toCssColor(resolveText(f.color, values), '') } : f;
 }
 
 // Keyframes in styles.css. Every part flashes in step: same timing, half on, half off.

@@ -69,6 +69,24 @@ export function renameRefs(obj: unknown, renames: Record<string, string>) {
   walk(obj);
 }
 
+// Give connections new numbers in every string inside obj (in place).
+export function renumberRefs(obj: unknown, to: (conn: number) => number) {
+  const walk = (o: unknown) => {
+    if (!o || typeof o !== 'object') return;
+    const rec = o as Record<string, unknown>;
+    for (const k of Object.keys(rec)) {
+      const v = rec[k];
+      if (typeof v === 'string') {
+        if (v.includes('$(')) {
+          rec[k] = v.replace(VAR_RE, (_full, esc: string | undefined, conn: string | undefined, variable: string) =>
+            `${esc ?? ''}${refKey(to(conn ? parseInt(conn, 10) : 0), variable)}`);
+        }
+      } else walk(v);
+    }
+  };
+  walk(obj);
+}
+
 // Replace text outside variable references, leaving every $(...) as it is.
 export function replaceOutsideRefs(source: string, find: string, replace: string) {
   let out = '';
@@ -110,16 +128,53 @@ const SAFE_VALUE = /^[#\w\s(),.%-]+$/;
 function inlineFormat(s: string) {
   return s
     .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*([\s\S]+?)\*/g, '<em>$1</em>')
+    // within one paragraph only, so "*" at the start of several paragraphs stays as it is
+    .replace(/\*((?:(?!\n[ \t]*\n)[\s\S])+?)\*/g, '<em>$1</em>')
     // _italic_ only at word edges, so snake_case names and values are left alone
     .replace(/(^|[^\w])_(?=\S)([\s\S]*?\S)_(?!\w)/g, '$1<em>$2</em>')
     .replace(/\+\+([\s\S]+?)\+\+/g, '<u>$1</u>')
     .replace(/~~([\s\S]+?)~~/g, '<s>$1</s>')
     .replace(/\{(\w+):([^{}]*)\}/g, (m, tag: string, value: string) => {
-      const css = STYLE_TAGS[tag] && SAFE_VALUE.test(value.trim()) ? STYLE_TAGS[tag](value.trim()) : null;
+      const val = value.trim().replace(/\s+/g, ' ');
+      const css = STYLE_TAGS[tag] && SAFE_VALUE.test(val) ? STYLE_TAGS[tag](val) : null;
       return css ? `<span style="${css}">` : STYLE_TAGS[tag] ? '<span>' : m;
     })
     .replace(/\{\/(\w+)\}/g, (m, tag: string) => (STYLE_TAGS[tag] ? '</span>' : m));
+}
+
+// Split formatted text into <p>s at blank lines. Formatting that runs across a
+// blank line is closed and reopened, so it covers every paragraph it was applied
+// to. A tag that's never closed only affects its own paragraph.
+function paragraphs(html: string) {
+  const tokens = [...html.matchAll(/<(\/?)(\w+)[^>]*>|\n[ \t]*\n/g)];
+  const closed = new Set<number>(); // opening tags that have a closing one
+  const pending: number[] = [];
+  const lastOpen = (list: number[], name: string) => list.map((i) => tokens[i][2]).lastIndexOf(name);
+  tokens.forEach((t, i) => {
+    if (!t[2]) return;
+    if (!t[1]) return void pending.push(i);
+    const at = lastOpen(pending, t[2]);
+    if (at >= 0) closed.add(pending.splice(at, 1)[0]);
+  });
+  const open: number[] = [];
+  let out = '<p>';
+  let from = 0;
+  tokens.forEach((t, i) => {
+    out += html.slice(from, t.index);
+    from = t.index! + t[0].length;
+    if (!t[2]) {
+      out += `${[...open].reverse().map((o) => `</${tokens[o][2]}>`).join('')}</p><p>${open.map((o) => tokens[o][0]).join('')}`;
+      return;
+    }
+    out += t[0];
+    if (!t[1]) {
+      if (closed.has(i)) open.push(i);
+    } else {
+      const at = lastOpen(open, t[2]);
+      if (at >= 0) open.splice(at, 1);
+    }
+  });
+  return `${out}${html.slice(from)}</p>`;
 }
 
 // HTML-safe formatting for text layers:
@@ -131,10 +186,7 @@ export function renderMarkdown(text: string): string {
   let s = text.replace(/\\([*\\_~+{}])/g, (_m, c: string) => `\u0000${stash.push(c) - 1}\u0000`);
   s = escapeHtml(s).replace(/\\n/g, '\n').replace(/\r\n?/g, '\n');
   // unbalanced tags inside a paragraph are closed by the browser at </p>
-  s = s
-    .split(/\n[ \t]*\n/)
-    .map((para) => `<p>${inlineFormat(para).replace(/\n/g, '<br>')}</p>`)
-    .join('');
+  s = paragraphs(inlineFormat(s)).replace(/\n/g, '<br>');
   return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => escapeHtml(stash[+i]));
 }
 

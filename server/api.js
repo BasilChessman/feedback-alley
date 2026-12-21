@@ -50,12 +50,19 @@ export function createApi({ dataDir, host, control }) {
 
   let rev = 0;
   let store = null;
+  let damagedFile = '';
   try {
     const saved = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
     rev = saved.rev || 0;
     store = saved.store || null;
-  } catch {
-    // first run: the client creates a default project
+  } catch (err) {
+    // No file: first run, and the client creates a default project. A file that
+    // can't be read is kept under another name, so that default never replaces it.
+    if (err?.code !== 'ENOENT') {
+      damagedFile = path.join(dataDir, `store.damaged-${Date.now()}.json`);
+      fs.renameSync(storeFile, damagedFile);
+      console.error(`Could not read ${storeFile} (${err?.message || err}). Kept it as ${damagedFile}.`);
+    }
   }
 
   const outputs = createOutputs({ host });
@@ -65,7 +72,8 @@ export function createApi({ dataDir, host, control }) {
   let writing = Promise.resolve();
   const persist = () => {
     const body = JSON.stringify({ rev, store }, null, 2);
-    writing = writing.then(async () => {
+    // a failed write (e.g. disk full) must not stop later ones
+    writing = writing.catch(() => {}).then(async () => {
       const tmp = `${storeFile}.tmp`;
       await fsp.writeFile(tmp, body);
       await fsp.rename(tmp, storeFile);
@@ -136,7 +144,7 @@ export function createApi({ dataDir, host, control }) {
     const index = parseInt(body?.connection ?? 0, 10) || 0;
     const baseUrl = connectionUrl(index);
     const loc = String(body?.location || '').trim();
-    if (!baseUrl || !/^\d+\/\d+\/\d+$/.test(loc)) return [400, { error: 'bad connection or location' }];
+    if (!baseUrl || !/^\d+\/-?\d+\/-?\d+$/.test(loc)) return [400, { error: 'bad connection or location' }];
     const action = ['press', 'down', 'up'].includes(body?.action) ? body.action : 'press';
     try {
       const res = await fetch(`${baseUrl}/api/location/${loc}/${action}`, {
@@ -164,7 +172,12 @@ export function createApi({ dataDir, host, control }) {
   }
 
   async function handle(req, res, next) {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+    } catch {
+      return next ? next() : json(res, 400, { error: 'bad address' });
+    }
     const p = url.pathname;
     if (!p.startsWith('/api/') && !p.startsWith('/uploads/')) return next ? next() : false;
 
@@ -234,7 +247,7 @@ export function createApi({ dataDir, host, control }) {
         const file = path.join(assetDir, name);
         if (!type || !fs.existsSync(file)) return json(res, 404, { error: 'not found' });
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable' });
-        fs.createReadStream(file).pipe(res);
+        fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
         return true;
       }
       return json(res, 404, { error: 'not found' });
@@ -250,6 +263,7 @@ export function createApi({ dataDir, host, control }) {
     outputs.sync(store);
   };
   handle.closeOutputs = () => outputs.closeAll();
+  handle.damagedFile = damagedFile; // where an unreadable project file was moved, or ''
   return handle;
 }
 
@@ -266,8 +280,9 @@ function readBody(req, limit) {
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) {
-        reject(Object.assign(new Error('body too large'), { status: 413 }));
-        req.destroy();
+        // keep reading (and dropping) the rest, so the sender gets the error instead of a cut connection
+        chunks.length = 0;
+        reject(Object.assign(new Error(`Too large (the limit is ${Math.round(limit / 1024 / 1024)} MB)`), { status: 413 }));
         return;
       }
       chunks.push(c);

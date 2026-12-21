@@ -31,7 +31,7 @@ export function startServer({ port = 8090, host = '0.0.0.0', dataDir, distDir = 
   }
   const api = createApi({ dataDir, host, control });
 
-  const server = http.createServer(async (req, res) => {
+  const serve = async (req, res) => {
     if (await api(req, res, null)) return;
 
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -47,21 +47,32 @@ export function startServer({ port = 8090, host = '0.0.0.0', dataDir, distDir = 
       // only Vite's hashed build files never change; everything else (the guide) is revalidated
       'Cache-Control': urlPath.startsWith('/assets/') && ext !== '.html' ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  };
+  // A request that can't be handled (e.g. a malformed address) must never take the server down.
+  const server = http.createServer((req, res) => {
+    serve(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Bad request');
+    });
   });
 
   return new Promise((resolve, reject) => {
     let tries = 0;
     const attempt = (p) => {
-      server.once('error', (err) => {
+      const onError = (err) => {
+        server.off('listening', onListening); // or it would report this port once a later one opens
         if (err.code === 'EADDRINUSE' && tries++ < fallback) attempt(p + 1);
         else reject(err);
-      });
-      server.listen(p, host, () => {
-        server.removeAllListeners('error');
+      };
+      const onListening = () => {
+        server.off('error', onError);
         api.setMainPort(p, host);
-        resolve({ server, port: p, close: () => api.closeOutputs?.() });
-      });
+        resolve({ server, port: p, damagedFile: api.damagedFile, close: () => api.closeOutputs?.() });
+      };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(p, host);
     };
     attempt(port);
   });

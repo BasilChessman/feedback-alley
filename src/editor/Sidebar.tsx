@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { newScreen, uid } from '../lib/defaults';
-import type { Screen } from '../types';
+import { cloneBlock, newScreen, uid } from '../lib/defaults';
+import type { Layer, Screen } from '../types';
 import { clickSelect, selectBlocks, selectLayers, useEditor } from './EditorCtx';
 import { templateDrag, TEMPLATE_MIME, useActions } from './actions';
 import { Section } from './fields';
@@ -39,7 +39,8 @@ function ScreensPanel({ onOpenScreen }: { onOpenScreen: (id: string) => void }) 
             <a className="icon" href={`#/display/${s.id}`} target="_blank" rel="noreferrer" title="Open display" onClick={(e) => e.stopPropagation()}>↗</a>
             <button className="icon" title="Duplicate screen" onClick={(e) => {
               e.stopPropagation();
-              const copy: Screen = { ...structuredClone(s), id: uid(), name: `${s.name} copy` };
+              // its own ids, and no output port (only one screen can have it)
+              const copy: Screen = { ...structuredClone(s), id: uid(), name: `${s.name} copy`, blocks: s.blocks.map(cloneBlock), outputPort: undefined };
               mutate((p) => p.screens.splice(p.screens.findIndex((x) => x.id === s.id) + 1, 0, copy));
               onOpenScreen(copy.id);
             }}>⧉</button>
@@ -59,6 +60,8 @@ function ScreensPanel({ onOpenScreen }: { onOpenScreen: (id: string) => void }) 
   );
 }
 
+const anyRules = (layers: Layer[]): boolean => layers.some((l) => l.rules.length > 0 || (l.type === 'group' && anyRules(l.layers)));
+
 function BlocksPanel() {
   const { screen, sel, setSel, updateBlock } = useEditor();
   const { addBlock } = useActions();
@@ -77,7 +80,7 @@ function BlocksPanel() {
             onDoubleClick={() => setSel(selectLayers(b.id, [], []))}
           >
             <span className="item-name">{b.name}</span>
-            {(b.rules.length > 0 || b.layers.some((l) => l.rules.length)) && <span className="badge" title="Has feedback rules">ƒ</span>}
+            {(b.rules.length > 0 || anyRules(b.layers)) && <span className="badge" title="Has feedback rules">ƒ</span>}
             {b.press && <span className="badge" title="Presses a Companion button">⏎</span>}
             {b.goTo && <span className="badge" title="Goes to another screen when clicked">→</span>}
             <button

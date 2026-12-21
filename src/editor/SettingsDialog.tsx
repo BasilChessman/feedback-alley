@@ -3,6 +3,8 @@ import type { Project } from '../types';
 import { api, type AppInfo } from '../lib/api';
 import { uid } from '../lib/defaults';
 import { migrate, useStore } from '../lib/store';
+import { copyText } from '../lib/clipboard';
+import { collectRefs, renumberRefs, splitKey } from '../lib/variables';
 import { saveTextFile } from '../lib/saveFile';
 import { NumberField, Row, Section, TextField } from './fields';
 
@@ -18,6 +20,32 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     await api.save(project).catch(() => {});
     const r = await api.testConnection(i).catch((e) => ({ ok: false, error: String(e.message), sample: '' }));
     setTests((t) => ({ ...t, [i]: r.ok ? `Connected (time ${r.sample})` : `Failed: ${r.error}` }));
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('.ask-backdrop')) return;
+      e.stopPropagation(); // not also a step out on the canvas behind
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
+  // Later connections move up a number, so everything that uses them follows.
+  // Whatever used the removed one points past the end of the list (no connection).
+  const remove = (i: number) => {
+    const layouts = [project.screens, project.templates];
+    const presses = [...project.screens, ...project.templates].flatMap((s) => s.blocks).filter((b) => b.press?.connection === i).length;
+    const used = collectRefs(layouts).filter((k) => splitKey(k).conn === i).length + presses;
+    if (used && !confirm(`Connection [${i}] is used by ${used} variable${used === 1 ? '' : 's'} or button press${used === 1 ? '' : 'es'} in this project. They will stop working. Remove it? (You can undo.)`)) return;
+    mutate((p) => {
+      p.connections.splice(i, 1);
+      const to = (n: number) => (n === i ? p.connections.length : n > i ? n - 1 : n);
+      renumberRefs([p.screens, p.templates], to);
+      for (const b of [...p.screens, ...p.templates].flatMap((s) => s.blocks)) if (b.press) b.press.connection = to(b.press.connection);
+    });
+    setTests({});
   };
 
   return (
@@ -40,7 +68,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <input className="grow" value={c.url} placeholder="http://192.168.1.10:8000" onChange={(e) => mutate((p) => (p.connections[i].url = e.target.value))} />
               <button onClick={() => test(i)}>Test</button>
               {project.connections.length > 1 && (
-                <button className="icon danger" title="Remove" onClick={() => mutate((p) => p.connections.splice(i, 1))}>✕</button>
+                <button className="icon danger" title="Remove" onClick={() => remove(i)}>✕</button>
               )}
               {tests[i] && <span className={`test-result${tests[i].startsWith('Connected') ? ' ok' : ''}`}>{tests[i]}</span>}
             </div>
@@ -56,7 +84,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
         <Section title="Display">
           <Row label="Refresh rate" hint="How often variables are polled">
-            <NumberField value={project.settings.refreshMs} min={50} max={10000} step={50} suffix="ms" onChange={(v) => mutate((p) => (p.settings.refreshMs = v))} />
+            <NumberField value={project.settings.refreshMs} min={50} max={10000} step={50} suffix="ms" whenDone onChange={(v) => mutate((p) => (p.settings.refreshMs = v))} />
           </Row>
           <Row label="Color fade" hint="0 = instant changes">
             <NumberField value={project.settings.transitionMs} min={0} max={2000} step={50} suffix="ms" onChange={(v) => mutate((p) => (p.settings.transitionMs = v))} />
@@ -130,8 +158,8 @@ function EditorAddress() {
 
   const editable = info.configurable && info.envPort == null;
   const pending = editable && info.savedPort != null && info.savedPort !== info.port;
-  const copy = (u: string) => {
-    navigator.clipboard?.writeText(u);
+  const copy = async (u: string) => {
+    if (!(await copyText(u))) return;
     setCopied(u);
     setTimeout(() => setCopied((c) => (c === u ? '' : c)), 1500);
   };

@@ -36,7 +36,7 @@ function AskDialog({ title, label, value, okLabel, onDone }: { title: string; la
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') onDone(null);
-        if (e.key === 'Enter') ok();
+        if (e.key === 'Enter' && e.target === input.current) ok(); // on a button, Enter presses it
       }}
     >
       <div className="modal ask-dialog" role="dialog" aria-label={title}>

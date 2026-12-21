@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { Values } from '../types';
 import { hasRefs, resolveText, toCssColor } from '../lib/variables';
 import { api } from '../lib/api';
+import { useOptionalStore } from '../lib/store';
 import { ColorSwatch } from './ColorPicker';
 
 // Live values for inline previews under fields that contain variables.
@@ -69,8 +70,10 @@ export function TextField({ value, onChange, placeholder, multiline, preview = t
 }
 
 // Number input that lets you type freely (e.g. "-", "1.") and commits valid numbers.
-export function NumberField({ value, onChange, min, max, step = 1, suffix }: {
-  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; suffix?: string;
+// whenDone: commit on Enter or on leaving the field instead of on every key, for
+// values where a half-typed number would do something (open a port, rescale borders).
+export function NumberField({ value, onChange, min, max, step = 1, suffix, whenDone = false }: {
+  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; suffix?: string; whenDone?: boolean;
 }) {
   const [text, setText] = useState(fmt(value));
   const focused = useRef(false);
@@ -82,6 +85,16 @@ export function NumberField({ value, onChange, min, max, step = 1, suffix }: {
     if (isNaN(n)) return;
     onChange(clamp(n, min, max));
   };
+  const typed = useRef<string | null>(null); // whenDone: text not committed yet
+  const finish = () => {
+    const s = typed.current;
+    typed.current = null;
+    if (s !== null) commit(s);
+  };
+  // clicking elsewhere can remove the field before it loses focus
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useEffect(() => () => finishRef.current(), []);
   return (
     <span className="number-field">
       <input
@@ -94,10 +107,15 @@ export function NumberField({ value, onChange, min, max, step = 1, suffix }: {
         onBlur={() => {
           focused.current = false;
           setText(fmt(value));
+          finish();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish();
         }}
         onChange={(e) => {
           setText(e.target.value);
-          commit(e.target.value);
+          if (whenDone) typed.current = e.target.value;
+          else commit(e.target.value);
         }}
       />
       {suffix && <span className="suffix">{suffix}</span>}
@@ -109,9 +127,22 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const clamp = (n: number, min?: number, max?: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
 
 export function Slider({ value, onChange, min = 0, max = 100, step = 1 }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
+  const store = useOptionalStore();
+  // a whole drag is one undo step
+  const hold = () => {
+    if (!store) return;
+    store.holdHistory();
+    const release = () => {
+      store.releaseHistory();
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  };
   return (
     <span className="slider">
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" min={min} max={max} step={step} value={value} onPointerDown={hold} onChange={(e) => onChange(Number(e.target.value))} />
       <NumberField value={value} onChange={onChange} min={min} max={max} step={step} />
     </span>
   );

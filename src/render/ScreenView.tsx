@@ -2,7 +2,7 @@ import type React from 'react';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { BarLayer, Block, FlashSpec, GroupLayer, ImageLayer, Layer, Screen, Settings, ShapeLayer, TextLayer, TextStyle, Values } from '../types';
 import { applyRules } from '../lib/rules';
-import { flashAnim, flashSpec, flashSvg, flashTextCls, flashVars } from '../lib/flash';
+import { flashAnim, liveFlash, flashSvg, flashTextCls, flashVars } from '../lib/flash';
 import { shapePoints } from '../lib/shapes';
 import { screenPx } from '../lib/pixels';
 import { headerRects, supportsHeader } from '../lib/header';
@@ -85,7 +85,7 @@ function BlockView({ block }: { block: Block }) {
   const t = settings.transitionMs;
   const opacity = (o.opacity ?? block.opacity) / 100;
   const clickable = !editing && (!!block.press?.location || !!block.goTo) && !!onPress;
-  const f = flashSpec(o.flash);
+  const f = liveFlash(o.flash, values);
   return (
     <div
       className={`block${flashTextCls(f)}${clickable ? ' clickable' : ''}${pressed ? ' pressed' : ''}`}
@@ -100,7 +100,7 @@ function BlockView({ block }: { block: Block }) {
         ...flashVars(f),
         ...flashAnim(f, ['all', 'fill', 'border']),
       }}
-      onPointerDown={clickable ? () => { setPressed(true); onPress!(block); } : undefined}
+      onPointerDown={clickable ? (e) => { if (e.button === 0) { setPressed(true); onPress!(block); } } : undefined}
       onPointerUp={clickable ? () => setPressed(false) : undefined}
       onPointerLeave={clickable ? () => setPressed(false) : undefined}
     >
@@ -120,7 +120,7 @@ export function LayerView({ layer }: { layer: Layer }) {
   if (hidden && !editing) return null;
   const bgImage = resolveText(layer.bgImage, values).trim();
   const t = settings.transitionMs;
-  const f = flashSpec(o.flash);
+  const f = liveFlash(o.flash, values);
   const wrapper: CSSProperties = {
     ...pct(layer),
     opacity: hidden ? 0.15 : (o.opacity ?? layer.opacity) / 100,
@@ -489,10 +489,10 @@ function MeterView({ layer, reading, frac, o, f, style, cls, anim }: {
     const n = Math.max(1, Math.min(200, Math.round(layer.segments ?? METER_DEFAULTS.segments)));
     const gap = Math.max(0, Math.min(90, layer.segmentGap ?? METER_DEFAULTS.segmentGap)) / 100;
     const track = color(layer.track, values);
-    const lit = isNaN(reading.progress) ? 0 : frac;
     bar = Array.from({ length: n }, (_, i) => {
-      // segment i covers [i/n, (i+1)/n] of the bar; it lights once the level gets into it
-      const on = lit > i / n + 1e-9;
+      // segment i covers [i/n, (i+1)/n] of the bar; it lights once the level gets
+      // into it, or in reverse goes out once the level has passed it
+      const on = !isNaN(reading.progress) && (layer.reverse ? frac < (i + 1) / n - 1e-9 : frac > i / n + 1e-9);
       const zone = o.fill ?? zoneColor(layer, i / n, reading.duration) ?? layer.fill;
       const a = edge(i / n);
       const b = edge((i + 1) / n);

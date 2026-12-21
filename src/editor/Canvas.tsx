@@ -115,8 +115,10 @@ export function Canvas() {
       others: screen.blocks, thrX: (SNAP_PX / r.width) * 100, thrY: (SNAP_PX / r.height) * 100,
       snap: project.settings.snap && !e.altKey, ...gridOpts(project.settings, screenPx(screen)),
     });
-    at = { x: at.x + s.dx, y: at.y + s.dy };
     rects = rects.map((b) => ({ x: b.x + s.dx, y: b.y + s.dy, w: b.w, h: b.h }));
+    // drop exactly where the preview is, also when it was kept on screen near an edge
+    const bb = boundsOf(rects);
+    at = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
     return { t, at, rects, guides: s.guides };
   };
   const dragHandlers = {
@@ -255,8 +257,9 @@ function Overlay({ width, height }: { width: number; height: number }) {
     if (e.button !== 0) return;
     e.stopPropagation();
     const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
-    beginGesture();
+    let began = false;
     const move = (ev: PointerEvent) => {
+      if (!began) { began = true; beginGesture(); }
       updateScreen((s) => {
         const b = focus && s.blocks.find((x) => x.id === focus.id);
         const l = b && containerAt(b, sel.path)?.layers.find((x) => x.id === id);

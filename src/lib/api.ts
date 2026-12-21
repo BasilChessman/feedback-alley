@@ -33,6 +33,12 @@ export const api = {
   rev: () => req<{ rev: number }>('/api/rev'),
   save: (store: Project) =>
     req<{ rev: number }>('/api/store', { ...post({ store }), method: 'PUT' }),
+  // While the page is closing: the browser finishes small requests after it's gone.
+  saveOnExit: (store: Project) => {
+    const init = post({ store });
+    const small = new Blob([init.body as string]).size < 60_000; // browsers cap these at 64 KB
+    fetch('/api/store', { ...init, method: 'PUT', keepalive: small }).catch(() => {});
+  },
   variables: (refs: string[]) =>
     req<{ values: Values; connections: Record<string, 'ok' | 'error' | 'unconfigured'> }>('/api/variables', post({ refs })),
   press: (connection: number, location: string) =>

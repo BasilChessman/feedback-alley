@@ -1,4 +1,5 @@
 import type { Condition, FeedbackRule, Operator, StyleOverride, Values } from '../types';
+import { parseTime } from './bar';
 import { resolveText } from './variables';
 
 export const OPERATORS: { op: Operator; label: string; unary?: boolean }[] = [
@@ -16,9 +17,20 @@ export const OPERATORS: { op: Operator; label: string; unary?: boolean }[] = [
 
 const isNum = (s: string) => s.trim() !== '' && !isNaN(Number(s));
 
+const isOrder = (op: Operator) => op === '>' || op === '>=' || op === '<' || op === '<=';
+
 // Numeric comparison when both sides are numbers, otherwise string comparison.
+// Greater/less than also understands times ("9:58" < "10:00"), and never matches
+// a blank side: a variable with no value yet isn't "less than 10".
 // "true"/"false"/"on"/"off" style values compare as plain strings.
 export function compare(left: string, op: Operator, right: string): boolean {
+  if (isOrder(op)) {
+    if (left.trim() === '' || right.trim() === '') return false;
+    if (left.includes(':') || right.includes(':')) {
+      const [l, r] = [parseTime(left), parseTime(right)];
+      if (!isNaN(l) && !isNaN(r)) return compare(String(l), op, String(r));
+    }
+  }
   const numeric = isNum(left) && isNum(right);
   const a: string | number = numeric ? Number(left) : left;
   const b: string | number = numeric ? Number(right) : right;

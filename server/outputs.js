@@ -8,6 +8,8 @@
 import http from 'node:http';
 import net from 'node:net';
 
+const RETRY_MS = 5000; // a port that couldn't be opened is tried again, in case it's freed
+
 export function createOutputs({ host = '0.0.0.0' } = {}) {
   // Vite may re-create the API on config reload; release the old listeners first.
   globalThis.__feedbackBoardOutputs?.closeAll();
@@ -43,7 +45,7 @@ export function createOutputs({ host = '0.0.0.0' } = {}) {
   }
 
   function open(port, screenId, name) {
-    const entry = { server: null, screenId, state: 'starting', error: '' };
+    const entry = { server: null, screenId, state: 'starting', error: '', retry: undefined };
     const server = http.createServer((req, res) => {
       if (req.url.split('?')[0] === '/api/output') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -59,18 +61,26 @@ export function createOutputs({ host = '0.0.0.0' } = {}) {
         err.code === 'EADDRINUSE' ? 'Port is already in use'
         : err.code === 'EACCES' ? 'Permission denied (ports below 1024 need admin rights)'
         : String(err.message || err);
+      if (servers.get(port) === entry && !server.listening) {
+        clearTimeout(entry.retry);
+        entry.retry = setTimeout(() => server.listen(port, host), RETRY_MS);
+        entry.retry.unref();
+      }
     });
-    server.listen(port, host, () => {
+    server.on('listening', () => {
       entry.state = 'ok';
+      entry.error = '';
       console.log(`  Output "${name}": http://localhost:${port}/`);
     });
     entry.server = server;
     servers.set(port, entry);
+    server.listen(port, host);
   }
 
   function close(port) {
     const e = servers.get(port);
     if (!e) return;
+    clearTimeout(e.retry);
     e.server.close();
     e.server.closeAllConnections?.();
     servers.delete(port);

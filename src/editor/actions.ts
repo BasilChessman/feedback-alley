@@ -2,7 +2,7 @@ import type { Block, GroupLayer, Layer, LayerType, Rect, Screen, Template } from
 import { boundsOf, cloneBlock, cloneLayer, instantiateTemplate, instantiateTemplateAt, newBlock, newLayer, uid } from '../lib/defaults';
 import { containerAt, containerRect, countType, toInner, toOuter, type Container } from '../lib/tree';
 import { rectPx, scaleLayerStrokes, scaleStrokes, screenPx } from '../lib/pixels';
-import { EMPTY_SELECTION, selectBlocks, selectLayers, useEditor } from './EditorCtx';
+import { EMPTY_SELECTION, selectBlocks, selectLayers, useEditor, type Selection } from './EditorCtx';
 
 // Template being dragged from the sidebar (drag events can't read their data until drop).
 export const templateDrag = { id: null as string | null };
@@ -59,8 +59,11 @@ function distributeRects(items: Rect[], axis: 'x' | 'y') {
 
 const FULL: Rect = { x: 0, y: 0, w: 100, h: 100 };
 
-export function useActions() {
-  const { screen, sel, setSel, updateScreen, mutate } = useEditor();
+// Acts on the current selection, or on `target`: the inspector shows a block (or
+// group) while its layers are being edited, when it isn't itself selected.
+export function useActions(target?: Selection) {
+  const { screen, sel: current, setSel, updateScreen, mutate } = useEditor();
+  const sel = target ?? current;
   const layerMode = !!sel.focus;
   const hasLayers = layerMode && sel.layers.length > 0;
   // The block or group whose layers are currently being edited.
@@ -68,6 +71,7 @@ export function useActions() {
     const b = s.blocks.find((b) => b.id === sel.focus);
     return b ? containerAt(b, sel.path) : null;
   };
+  const nothing = layerMode ? !hasLayers : !sel.blocks.length;
   const selectedLayers = (s: Screen) => container(s)?.layers.filter((l) => sel.layers.includes(l.id)) ?? [];
 
   // Copies sit slightly offset and become the selection. edit can change each
@@ -141,6 +145,8 @@ export function useActions() {
       const path = target?.path ?? sel.path;
       const ids = target?.ids ?? sel.layers;
       if (!blockId || !ids.length) return;
+      const block = screen.blocks.find((b) => b.id === blockId);
+      if (!(block && containerAt(block, path)?.layers.some((l) => l.type === 'group' && ids.includes(l.id)))) return;
       const released: string[] = [];
       updateScreen((s) => {
         const c = containerAt(s.blocks.find((b) => b.id === blockId)!, path);
@@ -234,6 +240,7 @@ export function useActions() {
 
     // dx/dy in % of the container, or in its pixels with `px` (landing on whole pixels).
     nudge(dx: number, dy: number, px = false) {
+      if (nothing) return;
       updateScreen((s) => {
         const items: Rect[] = layerMode ? selectedLayers(s) : s.blocks.filter((b) => sel.blocks.includes(b.id));
         const focus = layerMode ? s.blocks.find((b) => b.id === sel.focus) : undefined;

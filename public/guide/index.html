@@ -341,7 +341,7 @@
   <tr><th>Layer</th><th>Use it for</th></tr>
   <tr><td>Text</td><td>Labels and live values. Mix plain text, variables and formatting. See <a href="#text">Text and formatting</a>.</td></tr>
   <tr><td>Shape</td><td>A colored shape with an optional border: rectangle (or rounded box), circle / ellipse, triangle, diamond, pentagon, hexagon, octagon, star or arrow. Triangles and arrows can point up, down, left or right. Shapes stretch to fill the layer, so a circle needs a square layer. Good for backgrounds, dividers, status lights and cues.</td></tr>
-  <tr><td>Image</td><td>A logo or picture. Click <b>Upload…</b> to add one, or enter a web address or a variable. <b>Fit</b> chooses whether the image fits inside, fills, or stretches to the layer. <b>Size the picture to this layer</b> adds the layer’s size in pixels to the address (<code>w</code> and <code>h</code>) and asks again whenever the layer changes size, for live pictures that lay themselves out for any shape. Example: VizionCUE’s countdown, <code>http://&lt;mac&gt;:7480/countdown.mjpg</code> with Fit set to Fill.</td></tr>
+  <tr><td>Image</td><td>A logo or picture. Click <b>Upload…</b> to add one, or enter a web address or a variable. <b>Fit</b> chooses whether the image fits inside, fills, or stretches to the layer. <b>Size the picture to this layer</b> adds the layer’s size in pixels to the address (<code>w</code> and <code>h</code>) and asks again whenever the layer changes size, for live pictures that lay themselves out for any shape. Example: VizionCUE’s countdown, <code>http://&lt;mac&gt;:7480/countdown.mjpg</code> with Fit set to Stretch.</td></tr>
   <tr><td>Bar</td><td>Meters, progress bars and countdowns. See <a href="#bars">Bars, meters and countdowns</a>.</td></tr>
   <tr><td>Group</td><td>Several layers that move and resize together. See <a href="#groups">Groups</a>.</td></tr>
 </table>
@@ -356,7 +356,7 @@
 <ol>
   <li>In VizionCUE, open the <b>Control</b> tab, find <b>Countdown Picture (Web)</b> and click <b>Copy</b> next to <i>Picture</i>.</li>
   <li>In Feedback Alley, select the block and add an <b>Image</b> layer (<b>+ Image</b>). Turn on <b>Fill block</b> under <b>Position &amp; size</b> so it covers the whole block.</li>
-  <li>Paste the address into the Image layer’s <b>Source</b>, set <b>Fit</b> to <b>Fill</b> and turn on <b>Size the picture to this layer</b>. The countdown lays itself out for the block’s shape and follows it when you resize the block.</li>
+  <li>Paste the address into the Image layer’s <b>Source</b>, set <b>Fit</b> to <b>Stretch</b> and turn on <b>Size the picture to this layer</b>. The countdown lays itself out for the block’s shape and follows it when you resize the block.</li>
 </ol>
 <p class="tip">Addresses ending in <code>.mjpg</code> are played by Feedback Alley itself, keeping only the newest picture, so a display can stay open all show without slowing down, in Safari too. (Opening such an address directly in a browser tab doesn’t do this, and slowly uses more and more memory.)</p>
 <h4>Make the background transparent</h4>
@@ -524,7 +524,7 @@
   <tr><th>Write</th><th>Means</th></tr>
   <tr><td><code>$(atem:pgm)</code></td><td>The variable from connection <code>[0]</code>, your main Companion</td></tr>
   <tr><td><code>[1]$(atem:pgm)</code></td><td>The same variable from connection <code>[1]</code></td></tr>
-  <tr><td><code>\$(atem:pgm)</code></td><td>The text “$(atem:pgm)” itself, not its value</td></tr>
+  <tr><td><code>\$(atem:pgm)</code></td><td>The variable’s value exactly as it is: any * or _ in it is shown, not used as formatting</td></tr>
 </table>
 <p>
   Under most fields that contain a variable, a green line shows its current value, so you can check it’s right while you work.
